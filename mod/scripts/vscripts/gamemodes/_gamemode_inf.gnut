@@ -188,8 +188,6 @@ void function GamemodeInfection_Init()
 	RegisterSignal( "ResetEvac" )
 	RegisterSignal( "BoostRefunded" ) // for arc trap to work
 
-	Mutators_Init()
-
 	string mapname = GetMapName()
 	if ( mapname != "mp_wargames" )
 	{
@@ -316,6 +314,8 @@ void function GamemodeInfection_Init()
 	RegisterWeaponDamageSource( "funnyboomer", "Boomer Explosion" )
 	AddCallback_OnClientDisconnected( InfectionOnPlayerDisconnected )
 	thread ShowHintsToSurvivors()
+
+	Mutators_Init() // last, so a problem here can't skip the rest of init
 }
 
 void function ShowHintsToSurvivors()
@@ -1540,6 +1540,9 @@ void function PhaseExplodeThreaded( entity player )
 
 void function BoomerAttack( entity player )
 {
+	if ( !IsAlive( player ) ) // attack and melee pressed on the same frame
+		return
+
 	// create an explosion at the player's location
 	PlayFX( $"P_impact_exp_FRAG_metal", player.GetOrigin(), < -90.0, 0.0, 0.0 > )
 	EmitSoundOnEntityExceptToPlayer( player, player, "explo_fraggrenade_impact_3p" )
@@ -1558,6 +1561,10 @@ void function BoomerAttack( entity player )
 		DF_EXPLOSION | DF_GIB, // damage flags
 		eDamageSourceId.funnyboomer // damage source id
 	)
+
+	// the explosion alone won't kill a boomer with more health than it deals to itself
+	if ( IsAlive( player ) )
+		player.Die( player, player, { damageSourceId = eDamageSourceId.funnyboomer, scriptType = DF_GIB } )
 }
 
 void function BecomeHunter( entity player )
